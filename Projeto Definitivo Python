@@ -1,0 +1,615 @@
+Observe abaixo nosso projeto do segundo semestre, feito em Python!!
+
+import os
+import json
+from datetime import datetime, timedelta
+from typing import Dict, List, Optional
+
+# Variáveis globais
+tarefas: List[Dict] = []
+contador_id: int = 1
+ARQUIVO_TAREFAS = "tarefas.json"
+ARQUIVO_ARQUIVADAS = "tarefas_arquivadas.json"
+
+print()
+print("- - - - - - - - - - - - - - - - - - - - -")
+print("- - - Sistema de Tarefas Otimizado  - - -")
+print("- - - - - - - - - - - - - - - - - - - - -")
+
+def inicializar_sistema():
+    """
+    Inicializa o sistema criando os arquivos necessários se não existirem
+    e carregando os dados salvos.
+    
+    Parâmetros: nenhum
+    Retorno: nenhum
+    """
+    print("Executando a função inicializar_sistema")
+    
+    global tarefas, contador_id
+    
+    # Criar arquivos se não existirem
+    for arquivo in [ARQUIVO_TAREFAS, ARQUIVO_ARQUIVADAS]:
+        if not os.path.exists(arquivo):
+            with open(arquivo, 'w', encoding='utf-8') as f:
+                json.dump([], f)
+            print(f"Arquivo {arquivo} criado com sucesso.")
+    
+    # Carregar tarefas ativas
+    try:
+        with open(ARQUIVO_TAREFAS, 'r', encoding='utf-8') as f:
+            tarefas = json.load(f)
+        
+        # Encontrar o maior ID para continuar a contagem
+        if tarefas:
+            contador_id = max(tarefa['Código'] for tarefa in tarefas) + 1
+        else:
+            contador_id = 1
+            
+        print(f"Sistema inicializado com {len(tarefas)} tarefas carregadas.")
+        
+    except Exception as e:
+        print(f"Erro ao carregar tarefas: {e}")
+        tarefas = []
+
+def salvar_tarefas():
+    """
+    Salva a lista de tarefas ativas no arquivo JSON.
+    
+    Parâmetros: nenhum
+    Retorno: nenhum
+    """
+    print("Executando a função salvar_tarefas")
+    
+    try:
+        with open(ARQUIVO_TAREFAS, 'w', encoding='utf-8') as f:
+            json.dump(tarefas, f, indent=4, ensure_ascii=False)
+    except Exception as e:
+        print(f"Erro ao salvar tarefas: {e}")
+
+def arquivar_tarefas(tarefas_para_arquivar: List[Dict]):
+    """
+    Arquiva tarefas no arquivo de tarefas_arquivadas.json.
+    
+    Parâmetros:
+        tarefas_para_arquivar (List[Dict]): Lista de tarefas a serem arquivadas
+    Retorno: nenhum
+    """
+    print("Executando a função arquivar_tarefas")
+    
+    try:
+        # Carregar tarefas arquivadas existentes
+        with open(ARQUIVO_ARQUIVADAS, 'r', encoding='utf-8') as f:
+            tarefas_arquivadas = json.load(f)
+        
+        # Adicionar novas tarefas arquivadas
+        tarefas_arquivadas.extend(tarefas_para_arquivar)
+        
+        # Salvar lista atualizada
+        with open(ARQUIVO_ARQUIVADAS, 'w', encoding='utf-8') as f:
+            json.dump(tarefas_arquivadas, f, indent=4, ensure_ascii=False)
+            
+    except Exception as e:
+        print(f"Erro ao arquivar tarefas: {e}")
+
+def limpar_tela():
+    """
+    Limpa a tela do terminal de acordo com o sistema operacional.
+    
+    Parâmetros: nenhum
+    Retorno: nenhum
+    """
+    os.system('cls' if os.name == 'nt' else 'clear')
+
+def validar_entrada(opcoes_validas: List[str], mensagem: str) -> str:
+    """
+    Valida a entrada do usuário contra uma lista de opções válidas.
+    
+    Parâmetros:
+        opcoes_validas (List[str]): Lista de opções aceitas
+        mensagem (str): Mensagem a ser exibida ao usuário
+    Retorno:
+        str: Opção válida escolhida pelo usuário
+    """
+    while True:
+        entrada = input(mensagem).strip()
+        if entrada in opcoes_validas:
+            return entrada
+        print(f"Opção inválida. Opções válidas: {', '.join(opcoes_validas)}")
+
+def obter_data_formatada(data_string: Optional[str] = None) -> datetime:
+    """
+    Converte string de data para objeto datetime ou retorna data atual.
+    
+    Parâmetros:
+        data_string (Optional[str]): String de data no formato ISO
+    Retorno:
+        datetime: Objeto datetime
+    """
+    if data_string:
+        return datetime.fromisoformat(data_string)
+    return datetime.now()
+
+def criacao_tarefa():
+    """
+    Cria uma nova tarefa solicitando informações ao usuário,
+    valida os dados e adiciona a tarefa à lista global de tarefas.
+    
+    Parâmetros: nenhum
+    Retorno: nenhum
+    """
+    print("Executando a função criacao_tarefa")
+    limpar_tela()
+    print("=== Criação de Nova Tarefa ===")
+
+    global contador_id
+
+    # Título (obrigatório)
+    while True:
+        titulo = input("Digite o título da tarefa: ").strip()
+        if titulo:
+            break
+        print("Título é obrigatório. Tente novamente.")
+
+    # Descrição
+    descricao = input("Digite a descrição da tarefa: ").strip()
+
+    # Prioridade (obrigatório)
+    print("\nPrioridades disponíveis:")
+    print("1 - Baixa")
+    print("2 - Média") 
+    print("3 - Alta")
+    print("4 - Urgente")
+    
+    prioridade = validar_entrada(["1", "2", "3", "4"], 
+                               "Escolha a prioridade (1 a 4): ")
+    
+    prioridade_map = {
+        "1": "Baixa",
+        "2": "Média", 
+        "3": "Alta",
+        "4": "Urgente"
+    }
+
+    # Origem (obrigatório)
+    print("\nOrigens possíveis: E-mail / Telefone / Chamado do Sistema")
+    origem = validar_entrada(["E-mail", "Telefone", "Chamado do sistema"],
+                           "Informe a origem da tarefa: ")
+
+    # Criar tarefa
+    tarefa = {
+        "Código": contador_id,
+        "Título": titulo,
+        "Descrição": descricao,
+        "Prioridade": prioridade_map[prioridade],
+        "Status": "Pendente",
+        "Origem da Tarefa": origem,
+        "Data de Criação": datetime.now().isoformat()
+    }
+
+    tarefas.append(tarefa)
+    contador_id += 1
+    
+    salvar_tarefas()
+    
+    print(f"\nTarefa '{titulo}' criada com sucesso! (ID: {tarefa['Código']})")
+    input("Pressione Enter para retornar ao menu...")
+
+def verificacao_tarefa():
+    """
+    Verifica tarefas por prioridade e seleciona a mais urgente
+    para execução, atualizando seu status para 'Fazendo'.
+    
+    Parâmetros: nenhum
+    Retorno: nenhum
+    """
+    print("Executando a função verificacao_tarefa")
+    limpar_tela()
+    print("=== Verificação de Urgência ===")
+
+    if not tarefas:
+        print("Nenhuma tarefa cadastrada.")
+        input("Pressione Enter para retornar...")
+        return
+
+    # Ordem de prioridade (da mais alta para a mais baixa)
+    ordem_prioridade = ["Urgente", "Alta", "Média", "Baixa"]
+
+    # Buscar primeira tarefa pendente por ordem de prioridade
+    for prioridade in ordem_prioridade:
+        for tarefa in tarefas:
+            if (tarefa["Prioridade"] == prioridade and 
+                tarefa["Status"] == "Pendente"):
+                
+                print(f"\nTarefa selecionada para execução:")
+                print(f"Título: {tarefa['Título']}")
+                print(f"Prioridade: {tarefa['Prioridade']}")
+                print(f"Descrição: {tarefa.get('Descrição', 'N/A')}")
+                
+                tarefa["Status"] = "Fazendo"
+                salvar_tarefas()
+                
+                print("\nStatus atualizado para 'Fazendo'.")
+                input("Pressione Enter para retornar...")
+                return
+
+    print("Nenhuma tarefa pendente encontrada.")
+    input("Pressione Enter para retornar...")
+
+def atualizacao_tarefa():
+    """
+    Permite ao usuário alterar a prioridade de uma tarefa específica,
+    validando se a nova prioridade está dentro das opções do sistema.
+    
+    Parâmetros: nenhum
+    Retorno: nenhum
+    """
+    print("Executando a função atualizacao_tarefa")
+    limpar_tela()
+    print("=== Atualização de Prioridade ===")
+
+    if not tarefas:
+        print("Nenhuma tarefa cadastrada.")
+        input("Pressione Enter para retornar...")
+        return
+
+    # Listar tarefas disponíveis para atualização
+    print("Tarefas disponíveis para atualização:")
+    for tarefa in tarefas:
+        if tarefa["Status"] not in ["Concluída", "Excluída", "Arquivado"]:
+            print(f"{tarefa['Código']}. {tarefa['Título']} "
+                  f"(Prioridade: {tarefa['Prioridade']})")
+
+    try:
+        codigo = int(input("\nDigite o código da tarefa que deseja atualizar: "))
+    except ValueError:
+        print("Código inválido. Deve ser um número.")
+        input("Pressione Enter para retornar...")
+        return
+
+    # Encontrar tarefa
+    tarefa = next((t for t in tarefas if t["Código"] == codigo), None)
+    if not tarefa:
+        print("Tarefa não encontrada.")
+        input("Pressione Enter para retornar...")
+        return
+
+    if tarefa["Status"] in ["Concluída", "Excluída", "Arquivado"]:
+        print("Não é possível atualizar tarefas concluídas, excluídas ou arquivadas.")
+        input("Pressione Enter para retornar...")
+        return
+
+    print(f"\nTarefa selecionada: {tarefa['Título']}")
+    print(f"Prioridade atual: {tarefa['Prioridade']}")
+
+    print("\nNovas prioridades disponíveis:")
+    print("1 - Baixa")
+    print("2 - Média")
+    print("3 - Alta") 
+    print("4 - Urgente")
+
+    nova_prioridade = validar_entrada(["1", "2", "3", "4"],
+                                    "Escolha a nova prioridade (1 a 4): ")
+
+    prioridade_map = {"1": "Baixa", "2": "Média", "3": "Alta", "4": "Urgente"}
+    tarefa["Prioridade"] = prioridade_map[nova_prioridade]
+    
+    salvar_tarefas()
+    
+    print("Prioridade atualizada com sucesso!")
+    input("Pressione Enter para retornar...")
+
+def conclusao_tarefa():
+    """
+    Marca uma tarefa como concluída, registrando a data e hora
+    da conclusão para cálculo futuro do tempo de execução.
+    
+    Parâmetros: nenhum
+    Retorno: nenhum
+    """
+    print("Executando a função conclusao_tarefa")
+    limpar_tela()
+    print("=== Conclusão de Tarefas ===")
+
+    if not tarefas:
+        print("Nenhuma tarefa cadastrada.")
+        input("Pressione Enter para retornar...")
+        return
+
+    # Listar tarefas que podem ser concluídas
+    print("Tarefas disponíveis para conclusão:")
+    for tarefa in tarefas:
+        if tarefa["Status"] in ["Pendente", "Fazendo"]:
+            print(f"{tarefa['Código']}. {tarefa['Título']} "
+                  f"(Status: {tarefa['Status']})")
+
+    try:
+        codigo = int(input("\nDigite o código da tarefa a ser concluída: "))
+    except ValueError:
+        print("Código inválido. Deve ser um número.")
+        input("Pressione Enter para retornar...")
+        return
+
+    tarefa = next((t for t in tarefas if t["Código"] == codigo), None)
+    if not tarefa:
+        print("Tarefa não encontrada.")
+        input("Pressione Enter para retornar...")
+        return
+
+    if tarefa["Status"] in ["Concluída", "Excluída", "Arquivado"]:
+        print("Esta tarefa já foi concluída, excluída ou arquivada.")
+        input("Pressione Enter para retornar...")
+        return
+
+    # Calcular tempo desde a criação (se disponível)
+    tempo_execucao = "N/A"
+    if "Data de Criação" in tarefa:
+        data_criacao = obter_data_formatada(tarefa["Data de Criação"])
+        tempo_decorrido = datetime.now() - data_criacao
+        dias = tempo_decorrido.days
+        horas = tempo_decorrido.seconds // 3600
+        tempo_execucao = f"{dias}d {horas}h"
+
+    tarefa["Status"] = "Concluída"
+    tarefa["Data de Conclusão"] = datetime.now().isoformat()
+    tarefa["Tempo de Execução"] = tempo_execucao
+    
+    salvar_tarefas()
+
+    print(f"\nTarefa '{tarefa['Título']}' concluída com sucesso!")
+    print(f"Data de conclusão: {datetime.now().strftime('%d/%m/%Y %H:%M')}")
+    print(f"Tempo aproximado de execução: {tempo_execucao}")
+    input("Pressione Enter para retornar...")
+
+def exclusao_tarefa():
+    """
+    Realiza exclusão lógica de uma tarefa, alterando seu status
+    para "Excluída" sem removê-la da lista principal.
+    
+    Parâmetros: nenhum
+    Retorno: nenhum
+    """
+    print("Executando a função exclusao_tarefa")
+    limpar_tela()
+    print("=== Exclusão Lógica de Tarefa ===")
+
+    if not tarefas:
+        print("Nenhuma tarefa cadastrada.")
+        input("Pressione Enter para retornar...")
+        return
+
+    # Listar tarefas que podem ser excluídas
+    print("Tarefas disponíveis para exclusão:")
+    for tarefa in tarefas:
+        if tarefa["Status"] not in ["Excluída", "Arquivado"]:
+            print(f"{tarefa['Código']}. {tarefa['Título']} "
+                  f"(Status: {tarefa['Status']})")
+
+    try:
+        codigo = int(input("\nDigite o código da tarefa a ser excluída: "))
+    except ValueError:
+        print("Código inválido. Deve ser um número.")
+        input("Pressione Enter para retornar...")
+        return
+
+    tarefa = next((t for t in tarefas if t["Código"] == codigo), None)
+    if not tarefa:
+        print("Tarefa não encontrada.")
+        input("Pressione Enter para retornar...")
+        return
+
+    if tarefa["Status"] in ["Excluída", "Arquivado"]:
+        print("Esta tarefa já foi excluída ou arquivada.")
+        input("Pressione Enter para retornar...")
+        return
+
+    tarefa["Status"] = "Excluída"
+    tarefa["Data de Exclusão"] = datetime.now().isoformat()
+    
+    salvar_tarefas()
+
+    print(f"Tarefa '{tarefa['Título']}' marcada como excluída logicamente.")
+    input("Pressione Enter para retornar...")
+
+def arquivamento_automatico():
+    """
+    Arquiva automaticamente tarefas concluídas há mais de uma semana,
+    movendo-as para o arquivo de tarefas arquivadas.
+    
+    Parâmetros: nenhum
+    Retorno: nenhum
+    """
+    print("Executando a função arquivamento_automatico")
+    limpar_tela()
+    print("=== Arquivamento Automático ===")
+
+    if not tarefas:
+        print("Nenhuma tarefa cadastrada.")
+        input("Pressione Enter para retornar...")
+        return
+
+    agora = datetime.now()
+    uma_semana_atras = agora - timedelta(days=7)
+    tarefas_para_arquivar = []
+
+    # Identificar tarefas concluídas há mais de uma semana
+    for tarefa in tarefas[:]:  # Usar cópia da lista para iterar
+        if (tarefa["Status"] == "Concluída" and 
+            "Data de Conclusão" in tarefa):
+            
+            data_conclusao = obter_data_formatada(tarefa["Data de Conclusão"])
+            if data_conclusao < uma_semana_atras:
+                tarefa["Status"] = "Arquivado"
+                tarefa["Data de Arquivamento"] = agora.isoformat()
+                tarefas_para_arquivar.append(tarefa.copy())
+                tarefas.remove(tarefa)
+
+    if tarefas_para_arquivar:
+        arquivar_tarefas(tarefas_para_arquivar)
+        salvar_tarefas()
+        print(f"{len(tarefas_para_arquivar)} tarefa(s) arquivada(s) com sucesso.")
+    else:
+        print("Nenhuma tarefa encontrada para arquivamento.")
+
+    input("Pressione Enter para retornar...")
+
+def relatorio_tarefas():
+    """
+    Exibe relatório completo de todas as tarefas ativas,
+    calculando o tempo de execução para tarefas concluídas.
+    
+    Parâmetros: nenhum
+    Retorno: nenhum
+    """
+    print("Executando a função relatorio_tarefas")
+    limpar_tela()
+    print("=== Relatório de Tarefas Ativas ===")
+
+    if not tarefas:
+        print("Nenhuma tarefa cadastrada.")
+    else:
+        tarefas_ativas = [t for t in tarefas if t["Status"] not in ["Excluída", "Arquivado"]]
+        
+        if not tarefas_ativas:
+            print("Nenhuma tarefa ativa encontrada.")
+        else:
+            for tarefa in tarefas_ativas:
+                print("\n" + "="*50)
+                print(f"Código: {tarefa['Código']}")
+                print(f"Título: {tarefa['Título']}")
+                print(f"Descrição: {tarefa.get('Descrição', 'N/A')}")
+                print(f"Prioridade: {tarefa['Prioridade']}")
+                print(f"Status: {tarefa['Status']}")
+                print(f"Origem: {tarefa['Origem da Tarefa']}")
+                
+                # Data de criação formatada
+                if "Data de Criação" in tarefa:
+                    data_criacao = obter_data_formatada(tarefa["Data de Criação"])
+                    print(f"Data de Criação: {data_criacao.strftime('%d/%m/%Y %H:%M')}")
+                
+                # Cálculo do tempo de execução para tarefas concluídas
+                if tarefa["Status"] == "Concluída" and "Data de Conclusão" in tarefa:
+                    data_conclusao = obter_data_formatada(tarefa["Data de Conclusão"])
+                    print(f"Data de Conclusão: {data_conclusao.strftime('%d/%m/%Y %H:%M')}")
+                    
+                    if "Data de Criação" in tarefa:
+                        data_criacao = obter_data_formatada(tarefa["Data de Criação"])
+                        tempo_execucao = data_conclusao - data_criacao
+                        dias = tempo_execucao.days
+                        horas = tempo_execucao.seconds // 3600
+                        minutos = (tempo_execucao.seconds % 3600) // 60
+                        print(f"Tempo de Execução: {dias}d {horas}h {minutos}m")
+                
+                print("="*50)
+
+    input("\nPressione Enter para retornar...")
+
+def relatorio_arquivadas():
+    """
+    Exibe relatório de todas as tarefas arquivadas,
+    excluindo tarefas marcadas como excluídas.
+    
+    Parâmetros: nenhum
+    Retorno: nenhum
+    """
+    print("Executando a função relatorio_arquivadas")
+    limpar_tela()
+    print("=== Relatório de Tarefas Arquivadas ===")
+
+    try:
+        with open(ARQUIVO_ARQUIVADAS, 'r', encoding='utf-8') as f:
+            tarefas_arquivadas = json.load(f)
+        
+        # Filtrar apenas tarefas arquivadas (não excluídas)
+        tarefas_arquivadas = [t for t in tarefas_arquivadas 
+                            if t.get("Status") == "Arquivado"]
+        
+        if not tarefas_arquivadas:
+            print("Nenhuma tarefa arquivada encontrada.")
+        else:
+            for tarefa in tarefas_arquivadas:
+                print("\n" + "="*50)
+                print(f"Código: {tarefa['Código']}")
+                print(f"Título: {tarefa['Título']}")
+                print(f"Descrição: {tarefa.get('Descrição', 'N/A')}")
+                print(f"Prioridade: {tarefa['Prioridade']}")
+                print(f"Status: {tarefa['Status']}")
+                print(f"Origem: {tarefa['Origem da Tarefa']}")
+                
+                if "Data de Criação" in tarefa:
+                    data_criacao = obter_data_formatada(tarefa["Data de Criação"])
+                    print(f"Data de Criação: {data_criacao.strftime('%d/%m/%Y %H:%M')}")
+                
+                if "Data de Conclusão" in tarefa:
+                    data_conclusao = obter_data_formatada(tarefa["Data de Conclusão"])
+                    print(f"Data de Conclusão: {data_conclusao.strftime('%d/%m/%Y %H:%M')}")
+                
+                if "Data de Arquivamento" in tarefa:
+                    data_arquivamento = obter_data_formatada(tarefa["Data de Arquivamento"])
+                    print(f"Data de Arquivamento: {data_arquivamento.strftime('%d/%m/%Y %H:%M')}")
+                
+                print("="*50)
+
+    except Exception as e:
+        print(f"Erro ao carregar tarefas arquivadas: {e}")
+
+    input("\nPressione Enter para retornar...")
+
+def menu():
+    """
+    Menu principal do sistema que centraliza todas as operações,
+    permitindo navegação organizada e validação de opções.
+    
+    Parâmetros: nenhum
+    Retorno: nenhum
+    """
+    while True:
+        limpar_tela()
+        print("="*50)
+        print("----- SISTEMA DE GERENCIAMENTO DE TAREFAS -----")
+        print("="*50)
+        print("1 - Criar nova tarefa")
+        print("2 - Verificar urgência")
+        print("3 - Atualizar prioridade") 
+        print("4 - Concluir tarefa")
+        print("5 - Exclusão lógica")
+        print("6 - Arquivamento automático")
+        print("7 - Relatório de tarefas ativas")
+        print("8 - Relatório de tarefas arquivadas")
+        print("9 - Sair do sistema")
+        print("="*50)
+
+        opcao = input("Escolha uma opção: ").strip()
+
+        # Validar opção do menu
+        if opcao not in ["1", "2", "3", "4", "5", "6", "7", "8", "9"]:
+            print("Opção inválida. Escolha entre 1 e 9.")
+            input("Pressione Enter para tentar novamente...")
+            continue
+
+        if opcao == "1":
+            criacao_tarefa()
+        elif opcao == "2":
+            verificacao_tarefa()
+        elif opcao == "3":
+            atualizacao_tarefa()
+        elif opcao == "4":
+            conclusao_tarefa()
+        elif opcao == "5":
+            exclusao_tarefa()
+        elif opcao == "6":
+            arquivamento_automatico()
+        elif opcao == "7":
+            relatorio_tarefas()
+        elif opcao == "8":
+            relatorio_arquivadas()
+        elif opcao == "9":
+            print("Salvando dados e encerrando o sistema...")
+            salvar_tarefas()
+            print("Sistema encerrado com sucesso!")
+            exit()
+
+# Inicializar e executar o sistema
+if __name__ == "__main__":
+    inicializar_sistema()
+    menu()
